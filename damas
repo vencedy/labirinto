@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Jogo de Damas Clássico</title>
+    <style>
+        body {
+            background-color: #2c3e50;
+            color: #fff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            margin: 0;
+        }
+
+        h1 {
+            margin: 5px 0;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        #status {
+            font-size: 20px;
+            margin-bottom: 15px;
+            font-weight: bold;
+            background: rgba(0,0,0,0.2);
+            padding: 8px 20px;
+            border-radius: 20px;
+        }
+
+        /* Tabuleiro 8x8 */
+        #tabuleiro {
+            display: grid;
+            grid-template-columns: repeat(8, 60px);
+            grid-template-rows: repeat(8, 60px);
+            border: 5px solid #34495e;
+            box-shadow: 0 12px 24px rgba(0,0,0,0.4);
+            border-radius: 4px;
+        }
+
+        /* Casas do Tabuleiro */
+        .casa {
+            width: 60px;
+            height: 60px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-sizing: border-box;
+        }
+
+        .clara { background-color: #f0d9b5; }
+        .escura { background-color: #b58863; }
+
+        /* Estilo das Peças */
+        .peca {
+            width: 46px;
+            height: 46px;
+            border-radius: 50%;
+            cursor: pointer;
+            box-shadow: inset 0 0 8px rgba(0,0,0,0.6), 0 4px 6px rgba(0,0,0,0.4);
+            transition: transform 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-sizing: border-box;
+        }
+
+        .peca:hover {
+            transform: scale(1.05);
+        }
+
+        .vermelha { background-color: #c0392b; border: 2px solid #962d22; }
+        .preta { background-color: #2c3e50; border: 2px solid #1a252f; }
+
+        /* Destaque da Peça Selecionada */
+        .selecionada {
+            outline: 3px solid #f1c40f;
+            transform: scale(1.08);
+        }
+
+        /* Casas com movimentos possíveis */
+        .destino-valido {
+            background-color: #16a085 !important;
+            cursor: pointer;
+        }
+
+        /* Visual da Dama */
+        .dama::after {
+            content: "👑";
+            font-size: 22px;
+            color: #f1c40f;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.8);
+        }
+
+        #btn-reiniciar {
+            margin-top: 15px;
+            padding: 10px 20px;
+            font-size: 16px;
+            background-color: #e74c3c;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.2);
+        }
+        #btn-reiniciar:hover { background-color: #c0392b; }
+    </style>
+</head>
+<body>
+
+    <h1>Jogo de Damas</h1>
+    <div id="status">Turno: Vermelhas</div>
+    
+    <div id="tabuleiro"></div>
+    
+    <button id="btn-reiniciar" onclick="inicializarJogo()">Reiniciar Jogo</button>
+
+    <script>
+        const tabuleiroElemento = document.getElementById('tabuleiro');
+        const statusElemento = document.getElementById('status');
+        
+        // Matriz do tabuleiro: 
+        // null = vazio, 'V' = Vermelha, 'P' = Preta, 'VD' = Vermelha Dama, 'PD' = Preta Dama
+        let tabuleiro = [];
+        let turno = 'V'; // 'V' começa
+        let pecaSelecionada = null; // Guardará { r: linha, c: coluna }
+        let movimentosValidos = []; // Lista de movimentos para a peça selecionada
+
+        function inicializarJogo() {
+            tabuleiro = [];
+            turno = 'V';
+            pecaSelecionada = null;
+            movimentosValidos = [];
+            statusElemento.innerText = "Turno: Vermelhas";
+            statusElemento.style.color = "#ff7675";
+
+            // Monta o tabuleiro inicial padrão (Damas de 64 casas)
+            for (let r = 0; r < 8; r++) {
+                tabuleiro[r] = [];
+                for (let c = 0; c < 8; c++) {
+                    // Peças ficam apenas nas casas escuras (onde (r+c) é ímpar)
+                    if ((r + c) % 2 === 1) {
+                        if (r < 3) {
+                            tabuleiro[r][c] = 'P'; // Pretas no topo
+                        } else if (r > 4) {
+                            tabuleiro[r][c] = 'V'; // Vermelhas embaixo
+                        } else {
+                            tabuleiro[r][c] = null;
+                        }
+                    } else {
+                        tabuleiro[r][c] = null;
+                    }
+                }
+            }
+            desenharTabuleiro();
+        }
+
+        function desenharTabuleiro() {
+            tabuleiroElemento.innerHTML = '';
+
+            for (let r = 0; r < 8; r++) {
+                for (let c = 0; c < 8; c++) {
+                    const casa = document.createElement('div');
+                    const ehEscura = (r + c) % 2 === 1;
+                    casa.className = `casa ${ehEscura ? 'escura' : 'clara'}`;
+                    casa.dataset.linha = r;
+                    casa.dataset.coluna = c;
+
+                    // Verifica se esta casa é um destino válido de movimento
+                    const ehDestinoValido = movimentosValidos.some(m => m.destinoR === r && m.destinoC === c);
+                    if (ehDestinoValido) {
+                        casa.classList.add('destino-valido');
+                        casa.addEventListener('click', () => executarMovimento(r, c));
+                    }
+
+                    // Se houver peça na casa
+                    const tipoPeca = tabuleiro[r][c];
+                    if (tipoPeca) {
+                        const peca = document.createElement('div');
+                        const corPeca = tipoPeca.startsWith('V') ? 'vermelha' : 'preta';
+                        const ehDama = tipoPeca.endsWith('D');
+                        
+                        peca.className = `peca ${corPeca} ${ehDama ? 'dama' : ''}`;
+
+                        // Destaca se for a peça selecionada atualmente
+                        if (pecaSelecionada && pecaSelecionada.r === r && pecaSelecionada.c === c) {
+                            peca.classList.add('selecionada');
+                        }
+
+                        // Só permite clicar se for o turno do jogador correto
+                        if (tipoPeca.startsWith(turno)) {
+                            peca.addEventListener('click', (e) => {
+                                e.stopPropagation(); // Evita clicar na casa por engano
+                                selecionarPeca(r, c);
+                            });
+                        }
+                        casa.appendChild(peca);
+                    }
+                    tabuleiroElemento.appendChild(casa);
+                }
+            }
+        }
+
+        function selecionarPeca(r, c) {
+            // Se clicar na mesma peça já selecionada, desmarca
+            if (pecaSelecionada && pecaSelecionada.r === r && pecaSelecionada.c === c) {
+                pecaSelecionada = null;
+                movimentosValidos = [];
+            } else {
+                pecaSelecionada = { r, c };
+                movimentosValidos = calcularMovimentos(r, c);
+            }
+            desenharTabuleiro();
+        }
+
+        function calcularMovimentos(r, c) {
+            const tipo = tabuleiro[r][c];
+            const movimentos = [];
+            
+            // Direções de movimento baseado no tipo da peça
+            // Peças comuns andam apenas para frente. Damas andam para ambas direções.
+            let direcoesY = [];
+            if (tipo === 'V') direcoesY = [-1];      // Vermelha comum sobe
+            if (tipo === 'P') direcoesY =;       // Preta comum desce
+            if (tipo.endsWith('D')) direcoesY = [-1, 1]; // Damas sobem e descem
+
+            const direcoesX = [-1, 1]; // Esquerda e Direita
+
+            // 1. Verificar movimentos normais (1 casa diagonal)
+            direcoesY.forEach(dy => {
+                direcoesX.forEach(dx => {
+                    const alvoR = r + dy;
+                    const alvoC = c + dx;
+
+                    if (alvoR >= 0 && alvoR < 8 && alvoC >= 0 && alvoC < 8) {
+                        if (tabuleiro[alvoR][alvoC] === null) {
+                            movimentos.push({ destinoR: alvoR, destinoC: alvoC, captura: null });
+                        }
+                    }
+                });
+            });
+
+            // 2. Verificar capturas / "Comer peça" (Saltar 2 casas diagonais)
+            // Regra simplificada: Peças comuns também podem comer para trás se o oponente estiver lá
+            const direcoesCapturaY = [-1, 1]; 
+            direcoesCapturaY.forEach(dy => {
+                direcoesX.forEach(dx => {
+                    const vizinhoR = r + dy;
+                    const vizinhoC = c + dx;
+                    const saltoR = r + (dy * 2);
+                    const saltoC = c + (dx * 2);
+
+                    if (saltoR >= 0 && saltoR < 8 && saltoC >= 0 && saltoC < 8) {
+                        const pecaVizinha = tabuleiro[vizinhoR][vizinhoC];
+                        const pecaSalto = tabuleiro[saltoR][saltoC];
+
+                        // Se tem uma peça adversária vizinha e o espaço atrás dela está vazio
+                        if (pecaVizinha && !pecaVizinha.startsWith(turno) && pecaSalto === null) {
+                            movimentos.push({
+                                destinoR: saltoR,
+                                destinoC: saltoC,
+                                captura: { r: vizinhoR, c: vizinhoC }
+                            });
+                        }
+                    }
+                });
+            });
+
